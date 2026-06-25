@@ -9,7 +9,7 @@ import numpy as np
 
 from faceswap.config import AppConfig
 from faceswap.face_detection import FaceRect, HaarFaceDetector
-from faceswap.image_utils import load_image, save_image, resize_image
+from faceswap.image_utils import load_image, save_image
 
 logger = logging.getLogger(__name__)
 
@@ -127,9 +127,23 @@ def color_correct(
     """Apply simple color correction to match the source face to the target.
 
     Uses mean/std transfer in LAB color space.
+
+    Raises:
+        ValueError: If images are not 3-channel BGR.
     """
     if source_face.size == 0 or target_region.size == 0:
         return source_face
+
+    if source_face.ndim != 3 or source_face.shape[2] != 3:
+        raise ValueError(
+            f"source_face must be a 3-channel BGR image, "
+            f"got shape {source_face.shape}"
+        )
+    if target_region.ndim != 3 or target_region.shape[2] != 3:
+        raise ValueError(
+            f"target_region must be a 3-channel BGR image, "
+            f"got shape {target_region.shape}"
+        )
 
     src_lab = cv2.cvtColor(source_face, cv2.COLOR_BGR2LAB).astype(np.float32)
     tgt_lab = cv2.cvtColor(target_region, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -216,7 +230,13 @@ class FaceSwapper:
         if not self.config.dry_run:
             if output_path is None:
                 output_path = self.config.output.get_output_path(target_path)
-            save_image(result, output_path, self.config.output.quality)
+            try:
+                save_image(result, output_path, self.config.output.quality)
+            except (OSError, ValueError) as e:
+                raise OSError(
+                    f"Face swap succeeded but failed to save output to "
+                    f"{output_path}: {e}"
+                ) from e
             out_path = output_path
 
         return SwapResult(

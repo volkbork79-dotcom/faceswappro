@@ -1,6 +1,5 @@
 """Image loading, saving, and preprocessing utilities."""
 
-import os
 from pathlib import Path
 from typing import Optional
 

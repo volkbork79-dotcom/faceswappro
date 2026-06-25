@@ -2,10 +2,9 @@
 
 import json
 import os
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
-
 
 DEFAULT_CONFIG_PATH = Path.home() / ".faceswappro" / "config.json"
 
@@ -98,17 +97,60 @@ class AppConfig:
         return asdict(self)
 
     def save(self, path: Optional[Path] = None) -> None:
-        """Save configuration to a JSON file."""
+        """Save configuration to a JSON file.
+
+        Raises:
+            OSError: If the file cannot be written (permission denied, disk full, etc.).
+        """
         path = path or DEFAULT_CONFIG_PATH
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(self.to_dict(), f, indent=2)
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            raise OSError(
+                f"Cannot create config directory {path.parent}: {e}"
+            ) from e
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self.to_dict(), f, indent=2)
+        except OSError as e:
+            raise OSError(
+                f"Cannot write config file {path}: {e}"
+            ) from e
 
     @classmethod
     def from_dict(cls, data: dict) -> "AppConfig":
-        """Create an AppConfig from a dictionary."""
+        """Create an AppConfig from a dictionary.
+
+        Raises:
+            ValueError: If the dictionary contains invalid or unexpected keys.
+        """
         detection_data = data.get("detection", {})
         output_data = data.get("output", {})
+
+        valid_detection_keys = {"confidence_threshold", "min_face_size", "max_faces"}
+        invalid_det = set(detection_data) - valid_detection_keys
+        if invalid_det:
+            raise ValueError(
+                f"Unknown detection config keys: {sorted(invalid_det)}. "
+                f"Valid keys: {sorted(valid_detection_keys)}"
+            )
+
+        valid_output_keys = {"format", "quality", "output_dir", "prefix"}
+        invalid_out = set(output_data) - valid_output_keys
+        if invalid_out:
+            raise ValueError(
+                f"Unknown output config keys: {sorted(invalid_out)}. "
+                f"Valid keys: {sorted(valid_output_keys)}"
+            )
+
+        valid_top_keys = {"detection", "output", "verbose", "dry_run"}
+        invalid_top = set(data) - valid_top_keys
+        if invalid_top:
+            raise ValueError(
+                f"Unknown config keys: {sorted(invalid_top)}. "
+                f"Valid keys: {sorted(valid_top_keys)}"
+            )
+
         return cls(
             detection=DetectionConfig(**detection_data),
             output=OutputConfig(**output_data),
@@ -118,10 +160,24 @@ class AppConfig:
 
     @classmethod
     def load(cls, path: Optional[Path] = None) -> "AppConfig":
-        """Load configuration from a JSON file. Returns defaults if file not found."""
+        """Load configuration from a JSON file. Returns defaults if file not found.
+
+        Raises:
+            ValueError: If the config file contains invalid JSON or unknown keys.
+            OSError: If the file exists but cannot be read.
+        """
         path = path or DEFAULT_CONFIG_PATH
         if not path.exists():
             return cls()
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(
+                f"Invalid JSON in config file {path}: {e}"
+            ) from e
+        except OSError as e:
+            raise OSError(
+                f"Cannot read config file {path}: {e}"
+            ) from e
         return cls.from_dict(data)

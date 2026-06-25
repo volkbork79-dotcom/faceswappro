@@ -6,7 +6,7 @@ from typing import Optional
 import cv2
 import numpy as np
 
-from faceswap.config import DetectionConfig, MIN_FACE_SIZE
+from faceswap.config import DetectionConfig
 
 
 @dataclass
@@ -105,11 +105,25 @@ class HaarFaceDetector:
 
         Returns:
             List of detected FaceRect objects.
+
+        Raises:
+            ValueError: If the image is None, not a numpy array, or has
+                an unsupported number of channels.
         """
         if image is None or not isinstance(image, np.ndarray):
             raise ValueError("image must be a non-None numpy array")
 
-        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        if image.ndim == 2:
+            gray = image
+        elif image.ndim == 3 and image.shape[2] == 3:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+        elif image.ndim == 3 and image.shape[2] == 4:
+            gray = cv2.cvtColor(image, cv2.COLOR_BGRA2GRAY)
+        else:
+            raise ValueError(
+                f"image must be a 2D grayscale, 3-channel BGR, or 4-channel BGRA array, "
+                f"got shape {image.shape}"
+            )
         detections = self._cascade.detectMultiScale(
             gray,
             scaleFactor=1.1,
@@ -120,7 +134,9 @@ class HaarFaceDetector:
         faces = []
         if len(detections) > 0:
             for x, y, w, h in detections:
-                faces.append(FaceRect(x=int(x), y=int(y), width=int(w), height=int(h), confidence=1.0))
+                faces.append(
+                    FaceRect(x=int(x), y=int(y), width=int(w), height=int(h), confidence=1.0)
+                )
 
         faces = _apply_nms(faces)
         return _filter_faces(faces, self.config)

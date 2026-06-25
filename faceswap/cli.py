@@ -140,7 +140,12 @@ def main(argv: Optional[list[str]] = None) -> int:
             print(f"Error: {err}", file=sys.stderr)
         return 1
 
-    config = args_to_config(args)
+    try:
+        config = args_to_config(args)
+    except (ValueError, OSError) as e:
+        print(f"Config error: {e}", file=sys.stderr)
+        return 1
+
     config_errors = config.validate()
     if config_errors:
         for err in config_errors:
@@ -149,7 +154,11 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     from faceswap.face_swap import FaceSwapper
 
-    swapper = FaceSwapper(config)
+    try:
+        swapper = FaceSwapper(config)
+    except RuntimeError as e:
+        print(f"Initialization error: {e}", file=sys.stderr)
+        return 1
 
     try:
         result = swapper.swap_faces(
@@ -157,7 +166,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             args.target,
             output_path=args.output,
         )
-    except Exception as e:
+    except (FileNotFoundError, ValueError, OSError, RuntimeError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
 
