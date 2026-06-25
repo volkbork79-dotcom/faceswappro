@@ -58,7 +58,7 @@ class OutputConfig:
     def validate(self) -> list[str]:
         """Validate output config values. Returns list of error messages."""
         errors = []
-        valid_formats = {"png", "jpg", "jpeg", "bmp", "tiff", "webp"}
+        valid_formats = {ext.lstrip(".") for ext in SUPPORTED_IMAGE_EXTENSIONS}
         if self.format not in valid_formats:
             errors.append(f"format must be one of {valid_formats}, got '{self.format}'")
         if not 1 <= self.quality <= 100:

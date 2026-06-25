@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from faceswap.config import SUPPORTED_IMAGE_EXTENSIONS
+from faceswap.validation import validate_image_array, clamp_region
 
 
 def validate_image_path(path: str) -> tuple[bool, str]:
@@ -64,10 +65,7 @@ def save_image(
         ValueError: If the image array is invalid or path extension is unsupported.
         OSError: If the write fails.
     """
-    if image is None or not isinstance(image, np.ndarray):
-        raise ValueError("image must be a non-None numpy array")
-    if image.ndim < 2 or image.ndim > 3:
-        raise ValueError(f"image must be 2D or 3D, got {image.ndim}D")
+    validate_image_array(image, min_ndim=2, max_ndim=3)
 
     p = Path(path)
     ext = p.suffix.lower()
@@ -113,8 +111,7 @@ def resize_image(
     Raises:
         ValueError: If no dimensions specified or image is invalid.
     """
-    if image is None or not isinstance(image, np.ndarray) or image.ndim < 2:
-        raise ValueError("Invalid image array")
+    validate_image_array(image, min_ndim=2)
 
     h, w = image.shape[:2]
 
@@ -172,16 +169,12 @@ def crop_region(
     Returns:
         Cropped image region.
     """
-    if image is None or not isinstance(image, np.ndarray) or image.ndim < 2:
-        raise ValueError("Invalid image array")
+    validate_image_array(image, min_ndim=2)
 
     h, w = image.shape[:2]
-    x1 = max(0, x)
-    y1 = max(0, y)
-    x2 = min(w, x + width)
-    y2 = min(h, y + height)
+    region = clamp_region(w, h, x, y, width, height)
 
-    if x2 <= x1 or y2 <= y1:
+    if region.is_empty:
         raise ValueError("Crop region is empty after clamping to image bounds")
 
-    return image[y1:y2, x1:x2].copy()
+    return image[region.y1:region.y2, region.x1:region.x2].copy()

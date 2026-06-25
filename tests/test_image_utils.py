@@ -156,11 +156,11 @@ class TestSaveImage:
             save_image("not an array", str(tmp_path / "out.png"))
 
     def test_save_1d_array_raises(self, tmp_path):
-        with pytest.raises(ValueError, match="2D or 3D"):
+        with pytest.raises(ValueError, match="at least 2D"):
             save_image(np.zeros(10), str(tmp_path / "out.png"))
 
     def test_save_4d_array_raises(self, tmp_path):
-        with pytest.raises(ValueError, match="2D or 3D"):
+        with pytest.raises(ValueError, match="at most 3D"):
             save_image(np.zeros((2, 2, 2, 2)), str(tmp_path / "out.png"))
 
     def test_save_unsupported_format_raises(self, tmp_path, sample_bgr_image):
@@ -217,11 +217,11 @@ class TestResizeImage:
             resize_image(sample_bgr_image)
 
     def test_resize_none_image_raises(self):
-        with pytest.raises(ValueError, match="Invalid"):
+        with pytest.raises(ValueError, match="non-None numpy array"):
             resize_image(None, width=50)
 
     def test_resize_1d_array_raises(self):
-        with pytest.raises(ValueError, match="Invalid"):
+        with pytest.raises(ValueError, match="at least 2D"):
             resize_image(np.zeros(10), width=50)
 
     def test_resize_upscale(self, sample_bgr_image):
@@ -286,7 +286,7 @@ class TestCropRegion:
             crop_region(sample_bgr_image, 200, 200, 10, 10)
 
     def test_crop_none_image_raises(self):
-        with pytest.raises(ValueError, match="Invalid"):
+        with pytest.raises(ValueError, match="non-None numpy array"):
             crop_region(None, 0, 0, 10, 10)
 
     def test_crop_returns_copy(self, sample_bgr_image):

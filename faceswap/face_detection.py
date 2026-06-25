@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 
 from faceswap.config import DetectionConfig, MIN_FACE_SIZE
+from faceswap.validation import validate_image_array
 
 
 @dataclass
@@ -106,8 +107,7 @@ class HaarFaceDetector:
         Returns:
             List of detected FaceRect objects.
         """
-        if image is None or not isinstance(image, np.ndarray):
-            raise ValueError("image must be a non-None numpy array")
+        validate_image_array(image)
 
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
         detections = self._cascade.detectMultiScale(

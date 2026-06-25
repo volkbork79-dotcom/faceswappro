@@ -10,6 +10,7 @@ import numpy as np
 from faceswap.config import AppConfig
 from faceswap.face_detection import FaceRect, HaarFaceDetector
 from faceswap.image_utils import load_image, save_image, resize_image
+from faceswap.validation import clamp_region
 
 logger = logging.getLogger(__name__)
 
@@ -91,31 +92,23 @@ def blend_faces(
     result = target_image.copy()
     x, y, w, h = target_rect.to_tuple()
 
-    # Clamp to image bounds
     img_h, img_w = result.shape[:2]
-    x1, y1 = max(0, x), max(0, y)
-    x2, y2 = min(img_w, x + w), min(img_h, y + h)
+    region = clamp_region(img_w, img_h, x, y, w, h)
 
-    # Compute offsets into the source face
-    sx1 = x1 - x
-    sy1 = y1 - y
-    sx2 = sx1 + (x2 - x1)
-    sy2 = sy1 + (y2 - y1)
-
-    if x2 <= x1 or y2 <= y1:
+    if region.is_empty:
         return result
 
-    face_region = source_face_img[sy1:sy2, sx1:sx2]
-    mask_region = mask[sy1:sy2, sx1:sx2]
+    face_region = source_face_img[region.src_y1:region.src_y2, region.src_x1:region.src_x2]
+    mask_region = mask[region.src_y1:region.src_y2, region.src_x1:region.src_x2]
 
     if mask_region.ndim == 2:
         mask_region = mask_region[:, :, np.newaxis]
 
-    target_region = result[y1:y2, x1:x2].astype(np.float32)
+    target_region = result[region.y1:region.y2, region.x1:region.x2].astype(np.float32)
     face_region_f = face_region.astype(np.float32)
 
     blended = face_region_f * mask_region + target_region * (1.0 - mask_region)
-    result[y1:y2, x1:x2] = blended.astype(np.uint8)
+    result[region.y1:region.y2, region.x1:region.x2] = blended.astype(np.uint8)
 
     return result
 
